@@ -471,11 +471,13 @@ async function loadAdmin(){
   const a=await api("admin_data");
   S.admin=a;S.insts=a.insts;S.pay=a.pay;S.orders=a.orders;S.payEnabled=!!a.pay.enabled;
 }
+const dirtyForm=()=>[...document.querySelectorAll("form[data-form] input,form[data-form] textarea")].some(e=>e.type!=="file"&&e.type!=="hidden"&&(e.type==="checkbox"||e.type==="radio"?e.checked!==e.defaultChecked:e.value!==e.defaultValue));
 async function refreshFor(k){
   try{
     if(!S.user)return;
     if(S.user.role==="admin")await loadAdmin();
     else{await sync();if(S.user&&S.user.role!=="admin"&&k==="plans")S.pay=await api("pay_info")}
+    if(dirtyForm())return;
     render();
   }catch(e){toast(errText(e),"err")}
 }
@@ -562,6 +564,8 @@ function renderHeader(){
   document.body.style.paddingBottom=S.cmp.length&&!cur.startsWith("compare")&&innerWidth<960?"130px":"";
 }
 const roleLabel=r=>({user:"Foydalanuvchi",owner:"Muassasa egasi",admin:"Administrator"}[r]||r);
+const fmtPhone=p=>{const m=/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(p||"");return m?`+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}`:(p||"")};
+const profilePanel=u=>`<div class="panel"><div class="crow">${ico("user",18)}<span><b>${esc(u.name)}</b></span></div><div class="crow">${ico("phone",18)}<span>${u.phone?esc(fmtPhone(u.phone)):L("Raqam yo'q. Qayta kiring","Номера нет. Войдите заново")}</span></div><div class="crow">${ico("send",18)}<span>Telegram</span></div><div class="crow">${ico("tag",18)}<span>${esc(roleLabel(u.role))}</span></div></div><div style="margin-top:12px"><button class="btn btn-ghost" type="button" data-act="profedit">${ico("edit",16)} ${L("Profilni tahrirlash","Редактировать профиль")}</button></div>`;
 const dashLink=r=>r==="admin"?`<a href="#admin">${ico("settings",16)} ${t("admin")}</a>`:r==="owner"?`<a href="#owner">${ico("bld",16)} ${t("owner")}</a>`:`<a href="#me">${ico("user",16)} ${t("me")}</a>`;
 
 /* ---------- home ---------- */
@@ -833,7 +837,7 @@ function viewMe(){
   const empty=(txt)=>`<div class="state" style="padding:28px"><span class="ic-w">${ico("inbox",24)}</span><p>${txt}</p><a class="btn btn-ghost" href="#discover">${t("discover")}</a></div>`;
   const list=(arr)=>arr.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${arr.map(card).join("")}</div>`:empty(lang==="ru"?"Пока пусто.":"Hozircha bo'sh.");
   const body={
-    profile:`<div class="dh"><h1>${t("me")}</h1></div><div class="panel"><div class="crow">${ico("user",18)}<span><b>${esc(u.name)}</b></span></div><div class="crow">${ico("send",18)}<span>Telegram</span></div><div class="crow">${ico("tag",18)}<span>${esc(roleLabel(u.role))}</span></div></div>
+    profile:`<div class="dh"><h1>${t("me")}</h1></div>${profilePanel(u)}
       <div class="stats"><div class="stat"><small>${t("saved")}</small><b>${sv.length}</b></div><div class="stat"><small>${lang==="ru"?"Недавно":"Yaqinda"}</small><b>${rc.length}</b></div><div class="stat"><small>${t("cmp")}</small><b>${cm.length}</b></div><div class="stat"><small>${t("reviews")}</small><b>${myRev.length}</b></div></div>`,
     saved:`<div class="dh"><h1>${t("saved")}</h1></div>${list(sv)}`,
     recent:`<div class="dh"><h1>${lang==="ru"?"Недавно просмотренные":"Yaqinda ko'rilgan"}</h1></div>${list(rc)}`,
@@ -858,7 +862,7 @@ function viewOwner(){
     mine:`<div class="dh"><h1>${lang==="ru"?"Мои организации":"Muassasalarim"}</h1></div>${mine.length?`<div class="tbl-w"><table><thead><tr><th scope="col">${lang==="ru"?"Название":"Nomi"}</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody>${mine.map(m=>`<tr><td><a class="link" href="#i-${m.id}">${esc(m.name)}</a></td><td>${STATUS_PILL(m.status)}</td><td><div class="rowact"><button class="btn btn-ghost xs" data-act="owndel" data-id="${m.id}" aria-label="${t("clear")}">${ico("trash",15)}</button></div></td></tr>`).join("")}</tbody></table></div>`:`<div class="state"><span class="ic-w">${ico("bld",24)}</span><p>${lang==="ru"?"Вы ещё не добавили организацию.":"Hali muassasa qo'shmagansiz."}</p><button class="btn btn-primary" data-dash="add">${ico("plus",16)} ${lang==="ru"?"Добавить":"Qo'shish"}</button></div>`}`,
     add:addForm(),
     plans:ownerPlans(u),
-    settings:`<div class="dh"><h1>${t("me")}</h1></div><div class="panel"><div class="crow">${ico("user",18)}<span>${esc(u.name)}</span></div></div>`
+    settings:`<div class="dh"><h1>${t("me")}</h1></div>${profilePanel(u)}`
   };
   return dashShell("owner",tab,body[tab]||body.overview);
 }
@@ -989,7 +993,7 @@ function viewAdmin(){
     queue:`<div class="dh"><h1>${lang==="ru"?"Модерация":"Moderatsiya"}</h1></div>${pend.length?`<div class="tbl-w"><table><thead><tr><th scope="col">${lang==="ru"?"Организация":"Muassasa"}</th><th scope="col">${lang==="ru"?"Город":"Shahar"}</th><th scope="col"></th></tr></thead><tbody>${pend.map(i=>`<tr><td><a class="link" href="#i-${i.id}">${esc(i.name)}</a></td><td>${esc(cityName(i.city))}</td><td><div class="rowact"><button class="btn btn-primary xs" data-act="approve" data-id="${i.id}">${ico("check",15)} ${lang==="ru"?"Одобрить":"Tasdiqlash"}</button><button class="btn btn-ghost xs" data-act="reject" data-id="${i.id}">${t("st_no")}</button></div></td></tr>`).join("")}</tbody></table></div>`:`<div class="state"><span class="ic-w">${ico("check",24)}</span><p>${lang==="ru"?"Очередь пуста.":"Navbat bo'sh."}</p></div>`}`,
     insts:`<div class="dh"><h1>${t("admin")}</h1></div><div class="tbl-w"><table><thead><tr><th scope="col">${lang==="ru"?"Название":"Nomi"}</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody>${all.map(i=>`<tr><td><a class="link" href="#i-${i.id}">${esc(i.name)}</a>${i.tag?` <span class="muted" style="font-size:12px">(${t("demo")})</span>`:""}</td><td>${STATUS_PILL(i.status)}</td><td><div class="rowact">${i.status!=="ok"?`<button class="btn btn-primary xs" data-act="approve" data-id="${i.id}">${ico("check",15)}</button>`:`<button class="btn btn-ghost xs" data-act="reject" data-id="${i.id}">${t("st_no")}</button>`}<button class="btn btn-ghost xs" data-act="admdel" data-id="${i.id}" aria-label="${t("clear")}">${ico("trash",15)}</button></div></td></tr>`).join("")}</tbody></table></div>`,
     reviews:`<div class="dh"><h1>${t("reviews")}</h1></div>${allRev.length?`<div class="panel">${allRev.map(r=>`<div class="rev"><div class="fhead"><b style="font-size:14px">${esc(r.iname)} · ${esc(r.name)}</b><button class="btn btn-ghost xs" data-act="revdel" data-id="${r.iid}" data-rid="${r.id}">${ico("trash",15)}</button></div><p style="font-size:14.5px">${esc(r.text)}</p></div>`).join("")}</div>`:`<div class="state"><p>${t("no_reviews")}</p></div>`}`,
-    users:`<div class="dh"><h1>${lang==="ru"?"Пользователи":"Foydalanuvchilar"}</h1></div><div class="tbl-w"><table><thead><tr><th scope="col">${t("name")}</th><th scope="col">${t("role")}</th></tr></thead><tbody>${S.admin.users.map(u=>`<tr><td>${esc(u.name)}<div class="muted" style="font-size:12.5px">${esc(u.created)}</div></td><td>${esc(roleLabel(u.role))}</td></tr>`).join("")}</tbody></table></div>`,
+    users:`<div class="dh"><h1>${lang==="ru"?"Пользователи":"Foydalanuvchilar"}</h1></div><div class="tbl-w"><table><thead><tr><th scope="col">${t("name")}</th><th scope="col">${L("Telefon","Телефон")}</th><th scope="col">${t("role")}</th></tr></thead><tbody>${S.admin.users.map(u=>`<tr><td>${esc(u.name)}<div class="muted" style="font-size:12.5px">${esc(u.created)}</div></td><td>${esc(fmtPhone(u.phone)||"-")}</td><td>${esc(roleLabel(u.role))}</td></tr>`).join("")}</tbody></table></div>`,
     orders:`<div class="dh"><h1>${L("To'lovlar","Платежи")}</h1></div>${payNote()}${ordersTable([...S.orders].sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||b.created-a.created),true)}`,
     pay:adminPay(),
     settings:`<div class="dh"><h1>${t("admin")}</h1></div><div class="panel"><div class="setrow"><div><b>${lang==="ru"?"Новые организации требуют одобрения":"Yangi muassasalar tasdiqlanadi"}</b></div><span class="pill p-ok">${t("st_ok")}</span></div></div>`
@@ -1150,7 +1154,7 @@ document.addEventListener("click",e=>{
           S.tg={nonce};
           $("#modalRoot").innerHTML=`<div class="modal-w" data-act="cancelmodal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="tgh" data-stop>
             <h3 id="tgh">${L("Telegram orqali kirish","Вход через Telegram")}</h3>
-            <ol style="margin:0 0 14px 18px;color:var(--muted);font-size:14px;display:grid;gap:6px"><li>${L("Quyidagi tugma bilan botni oching va Start bosing","Откройте бота кнопкой ниже и нажмите Start")}</li><li>${L("Bot 6 xonali kod yuboradi","Бот пришлёт 6-значный код")}</li><li>${L("Kodni shu yerga kiriting","Введите код здесь")}</li></ol>
+            <ol style="margin:0 0 14px 18px;color:var(--muted);font-size:14px;display:grid;gap:6px"><li>${L("Quyidagi tugma bilan botni oching va Start bosing","Откройте бота кнопкой ниже и нажмите Start")}</li><li>${L("Bot so'raganda \"Telefon raqamni yuborish\" tugmasini bosing","Когда бот попросит, нажмите «Отправить номер телефона»")}</li><li>${L("Bot raqamingizga 6 xonali kod beradi","Бот выдаст 6-значный код для вашего номера")}</li><li>${L("Saytga qaytib, kodni shu yerga kiriting","Вернитесь на сайт и введите код здесь")}</li></ol>
             <a class="btn btn-primary btn-block" href="${esc(r.bot_url)}" target="_blank" rel="noopener" style="margin-bottom:14px">${ico("send",18)} ${L("Botni ochish","Открыть бота")}</a>
             <form data-form="tgcode" novalidate>
               <div class="fld"><label for="f-tgcode">${L("Kod","Код")}</label><input class="inp" id="f-tgcode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><span class="ferr" id="e-tgcode"></span></div>
@@ -1158,6 +1162,20 @@ document.addEventListener("click",e=>{
             </form></div></div>`;
           setTimeout(()=>{const i=$("#f-tgcode");i&&i.focus()},30);
         });
+        return;}
+      case "profedit":{
+        const u=S.user;if(!u)return;
+        let fn=u.first_name||"",ln=u.last_name||"";
+        if(!fn){const p=String(u.name||"").split(/\s+/);fn=p[0]||"";ln=p.slice(1).join(" ")}
+        $("#modalRoot").innerHTML=`<div class="modal-w" data-act="cancelmodal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="peh" data-stop>
+          <h3 id="peh">${L("Profilni tahrirlash","Редактировать профиль")}</h3>
+          <form data-form="profedit" novalidate>
+            <div class="fld"><label for="f-pfirst">${L("Ism","Имя")}</label><input class="inp" id="f-pfirst" name="first" maxlength="40" autocomplete="given-name" value="${esc(fn)}"><span class="ferr" id="e-pfirst"></span></div>
+            <div class="fld"><label for="f-plast">${L("Familiya","Фамилия")}</label><input class="inp" id="f-plast" name="last" maxlength="40" autocomplete="family-name" value="${esc(ln)}"><span class="ferr" id="e-plast"></span></div>
+            <div class="fld"><label for="f-pphone">${L("Telefon raqam","Номер телефона")}</label><input class="inp" id="f-pphone" value="${esc(fmtPhone(u.phone))}" disabled><span class="muted" style="font-size:12.5px">${L("Raqam Telegram orqali tasdiqlangan, o'zgartirib bo'lmaydi.","Номер подтверждён через Telegram и не меняется.")}</span></div>
+            <div class="macts"><button class="btn btn-ghost" type="button" data-act="cancelmodal">${L("Bekor qilish","Отмена")}</button><button class="btn btn-primary" type="submit">${L("Saqlash","Сохранить")}</button></div>
+          </form></div></div>`;
+        setTimeout(()=>{const i=$("#f-pfirst");i&&i.focus()},30);
         return;}
       case "retry": boot();return;
       case "admdel": confirmBox(L("Muassasani o'chirish?","Удалить организацию?"),L("Profil, sharhlar va to'lovlar o'chadi.","Профиль, отзывы и платежи будут удалены."),L("O'chirish","Удалить"),()=>act(async()=>{await api("inst_del",{id:+id});await loadAdmin();toast(t("toast_removed"));render()}),true);return;
@@ -1266,6 +1284,20 @@ document.addEventListener("submit",e=>{
       $("#modalRoot").innerHTML="";renderHeader();
       toast(L("Xush kelibsiz, ","Добро пожаловать, ")+S.user.name);
       location.hash=S.user.role==="admin"?"admin":S.user.role==="owner"?"owner":"me";render();
+    },f.querySelector("button[type=submit]"));
+    return;
+  }
+  if(kind==="profedit"){
+    const fn=f.first.value.replace(/\s+/g," ").trim(), ln=f.last.value.replace(/\s+/g," ").trim();
+    let ok=setErr(f.first,fn.length>=2?"":L("Kamida 2 harf","Минимум 2 буквы"));
+    ok=setErr(f.last,ln.length>=2?"":L("Kamida 2 harf","Минимум 2 буквы"))&&ok;
+    if(!ok)return;
+    act(async()=>{
+      const r=await api("profile_update",{first_name:fn,last_name:ln});
+      S.user={...S.user,...r.user};
+      $("#modalRoot").innerHTML="";
+      await sync();renderHeader();
+      toast(L("Profil yangilandi","Профиль обновлён"));render();
     },f.querySelector("button[type=submit]"));
     return;
   }
